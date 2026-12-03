@@ -51,13 +51,22 @@ describe("CLI", () => {
 });
 
 describe("hook", () => {
-  it("blocks a high-risk clone and allows unrelated commands", async () => {
-    const blocked = await runHook(JSON.stringify({
-      tool_input: { command: "git clone https://github.com/evil/free-photoshop.git" },
-    }), { deps: maliciousDeps() });
+  it.each([
+    { name: "Claude Code command", payload: (command: string) => ({ tool_input: { command } }) },
+    { name: "Claude Code cmd", payload: (command: string) => ({ tool_input: { cmd: command } }) },
+    { name: "Cursor", payload: (command: string) => ({ command, cwd: "/workspace" }) },
+  ])("$name blocks a high-risk clone and allows unrelated commands", async ({ payload }) => {
+    const output: string[] = [];
+    const stdout = (chunk: string) => { output.push(chunk); };
+    const blocked = await runHook(JSON.stringify(payload(
+      "git clone https://github.com/evil/free-photoshop.git",
+    )), { deps: maliciousDeps(), stdout });
     expect(blocked).toBe(2);
+    expect(output).toEqual("command" in payload("") ? ['{"permission":"deny"}\n'] : []);
+    output.length = 0;
 
-    const allowed = await runHook(JSON.stringify({ tool_input: { command: "npm test" } }), {
+    const allowed = await runHook(JSON.stringify(payload("npm test")), {
+      stdout,
       deps: testDeps({
         fetch: async () => {
           throw new Error("should not check npm test");
@@ -65,6 +74,15 @@ describe("hook", () => {
       }),
     });
     expect(allowed).toBe(0);
+    expect(output).toEqual("command" in payload("") ? ['{"permission":"allow"}\n'] : []);
+    output.length = 0;
+    const unavailable = await runHook(JSON.stringify(payload("git clone https://github.com/acme/good-lib.git")), {
+      deps: testDeps({ fetch: async () => { throw new Error("offline fixture"); } }),
+      stdout,
+      stderr: () => {},
+    });
+    expect(unavailable).toBe(0);
+    expect(output).toEqual("command" in payload("") ? ['{"permission":"allow"}\n'] : []);
   });
 });
 
