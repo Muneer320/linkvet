@@ -1,0 +1,24 @@
+linkvet 0.1.0-beta.1
+
+Target   https://github.com/sindresorhus/is
+Kind     github
+Verdict  Legit (0/100)
+
+Summary
+  sindresorhus/is looks legit (0/100). No risk signals fired. This is a heuristic, not a guarantee.
+
+Evidence
+  [info] Files sampled
+         Read 7 text file(s) from 23 tree entries. Nothing was executed.
+         https://github.com/sindresorhus/is
+  [info] Repository overview
+         sindresorhus/is was created 2017-09-21T17:46:08Z (3359 days ago), with 1803 stars and 204 forks.
+         https://github.com/sindresorhus/is
+  [info] Owner account
+         sindresorhus was created 2009-12-20T22:57:02Z (6191 days ago).
+         https://github.com/sindresorhus
+
+Notes
+  - Threat-intel lookups skipped (set VIRUSTOTAL_API_KEY, URLSCAN_API_KEY, and/or GOOGLE_WEB_RISK_API_KEY).
+
+Heuristic only. Not a guarantee. Not legal advice. The target was not executed.

@@ -1,0 +1,23 @@
+name: Detection rule
+description: A YAML rule for a phrase or pattern the scanner should notice
+title: "[rule] "
+labels: ["good first issue", "rules"]
+body:
+  - type: textarea
+    id: pattern
+    attributes:
+      label: Pattern
+      description: Describe the phrase. Do not paste a live secret, webhook token, or working payload.
+    validations:
+      required: true
+  - type: input
+    id: weight
+    attributes:
+      label: Suggested weight
+      placeholder: "35"
+  - type: textarea
+    id: false-positive
+    attributes:
+      label: Legitimate text that must not match
+    validations:
+      required: true

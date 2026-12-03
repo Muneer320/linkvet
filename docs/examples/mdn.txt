@@ -1,0 +1,21 @@
+linkvet 0.1.0-beta.1
+
+Target   https://developer.mozilla.org/en-US/
+Kind     url
+Verdict  Legit (0/100)
+
+Summary
+  developer.mozilla.org looks legit (0/100). No risk signals fired. This is a heuristic, not a guarantee.
+
+Evidence
+  [info] Domain age
+         mozilla.org was registered on 1998-01-24 (10540 days ago).
+         https://rdap.org/domain/mozilla.org
+  [info] TLS certificate
+         Certificate for developer.mozilla.org verified (issuer Let's Encrypt), expires Feb 20 11:54:34 2027 GMT.
+         https://developer.mozilla.org
+
+Notes
+  - Threat-intel lookups skipped (set VIRUSTOTAL_API_KEY, URLSCAN_API_KEY, and/or GOOGLE_WEB_RISK_API_KEY).
+
+Heuristic only. Not a guarantee. Not legal advice. The target was not executed.

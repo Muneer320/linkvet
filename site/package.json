@@ -1,0 +1,9 @@
+{
+  "name": "linkvet-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node build.mjs && node serve.mjs",
+    "build": "node build.mjs"
+  }
+}

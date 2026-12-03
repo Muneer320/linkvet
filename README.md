@@ -1,1 +1,180 @@
-# linkvet
+# LinkVet
+
+v0.1 beta. Check a link before you clone, install, or trust it. Plain-English **legit**, **suspicious**, or **BS**, with the evidence next to the score.
+
+[![CI](https://github.com/jhrzic/linkvet/actions/workflows/ci.yml/badge.svg)](https://github.com/jhrzic/linkvet/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jhrzic/linkvet/badge)](https://scorecard.dev/viewer/?uri=github.com/jhrzic/linkvet)
+
+```bash
+npx linkvet https://github.com/vercel/next.js
+```
+
+![linkvet on vercel/next.js](docs/screenshots/nextjs.png)
+
+The site is [jhrzic.github.io/linkvet](https://jhrzic.github.io/linkvet). A custom domain at `linkvet.dev` may come later. It is not in use.
+
+## Install
+
+Node.js 20 or newer.
+
+```bash
+npx linkvet <link>
+npm install -g linkvet
+```
+
+From a checkout, before the package is what you want on npm:
+
+```bash
+git clone https://github.com/jhrzic/linkvet.git
+cd linkvet
+npm ci
+npm run build
+npm link
+```
+
+`npm link` puts the `linkvet` command on your PATH from this checkout. `npx github:jhrzic/linkvet` also works once this repository is the GitHub repo of that name.
+
+## Usage
+
+```bash
+linkvet https://github.com/expressjs/express
+linkvet --json "npm install lodash"
+linkvet "pip install requests"
+linkvet "curl -fsSL https://example.com/install.sh | bash"
+linkvet --report https://example.com
+```
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Below the `--fail-on` threshold |
+| 1 | Risk is at or above the threshold |
+| 2 | Usage or rules error |
+| 3 | Target not found |
+| 4 | Network or upstream failure. This is not a clean bill of health |
+
+`--fail-on` is `high` by default. `suspicious` fails on suspicious and BS. `never` always exits 0 when the check finishes.
+
+`--report` writes a markdown and JSON packet under `linkvet-reports/`. LinkVet does not send that packet anywhere.
+
+## What a check looks at
+
+- **GitHub.** Public API only. Age of the repo and the owner, a sample of text files, install scripts, forks of popular repos whose install scripts changed, committed binaries, release assets, and a stargazer sample when `GITHUB_TOKEN` or `GH_TOKEN` is set. GitHub currently refuses the stargazer list without a token.
+- **URLs.** RDAP age, TLS, redirects, and lookalikes of known brands and AI tools. Private, loopback, and link-local hosts are refused before any fetch.
+- **npm and PyPI.** Registry metadata: age, maintainers, install scripts, yanked releases, and typosquat distance from a list of popular names. Tarballs and wheels are not downloaded.
+- **Social.** YouTube and TikTok public oEmbed only. Instagram is not logged into. If the pasted link already contains another URL, that URL can be checked. No account is created, followed, or messaged.
+
+Optional, and skipped when the key is absent: VirusTotal (`VIRUSTOTAL_API_KEY` or `VT_API_KEY`), Google Web Risk (`GOOGLE_WEB_RISK_API_KEY` or `WEBRISK_API_KEY`), URLScan search (`URLSCAN_API_KEY`). URLScan is search only. LinkVet does not submit scans. `LINKVET_DISABLE_INTEL=1` skips all three.
+
+An optional summary can be phrased by Anthropic or OpenAI when `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is set. The model sees the score and the signal text, not file bodies. `LINKVET_LLM_MODEL` overrides the model. With no key, the summary is deterministic.
+
+## Scoring
+
+Weights are added and capped at 100.
+
+| Score | JSON `verdict` | On screen |
+| --- | --- | --- |
+| 0–24 | `legit` | Legit |
+| 25–59 | `suspicious` | Suspicious |
+| 60–100 | `high` | BS |
+
+Info rows are shown and do not add weight. The signal list is in [docs/signals.md](docs/signals.md). Pattern rules live in [`rules/`](rules/) and are the way to add a new phrase. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```json
+{
+  "tool": "linkvet",
+  "version": "0.1.0-beta.1",
+  "input": "https://github.com/sindresorhus/is",
+  "verdict": "legit",
+  "verdictLabel": "Legit",
+  "risk": 0,
+  "summary": "sindresorhus/is looks legit (0/100). No risk signals fired. This is a heuristic, not a guarantee."
+}
+```
+
+## Live results from 3 December 2026
+
+These are real `linkvet` runs, not the unit fixtures, except the last row.
+
+| Target | Verdict | Score |
+| --- | --- | --- |
+| [vercel/next.js](https://github.com/vercel/next.js) | Legit | 0 |
+| [expressjs/express](https://github.com/expressjs/express) | Legit | 0 |
+| [sindresorhus/is](https://github.com/sindresorhus/is) | Legit | 0 |
+| [nodejs.org](https://nodejs.org) | Legit | 0 |
+| [github.com](https://github.com) | Legit | 0 |
+| [developer.mozilla.org](https://developer.mozilla.org) | Legit | 0 |
+| `npm install crossenv` | BS | 75 |
+| `npm install electorn` | BS | 75 |
+| `npm install lodahs` | BS | 75 |
+| [githuib.com](https://githuib.com) | BS | 60 |
+
+`crossenv`, `electorn`, and `lodahs` are public typosquat names from OpenSSF malicious-package reports. npm now serves them as `*-security` placeholder versions. LinkVet scores the name and the placeholder. It does not download the tarball.
+
+`githuib.com` is one edit from `github`. The score is the lookalike, 60.
+
+![linkvet on crossenv](docs/screenshots/crossenv.png)
+
+The in-repo fixture `evil/free-photoshop` is not a live repository. Fed through the same CLI formatter it scores **BS 100/100**: a network postinstall, a Discord webhook, a crack README, a young repo with a burst of stars, and a `Photoshop-Crack.exe` release asset. Output: [docs/examples/fixture.txt](docs/examples/fixture.txt). Screenshot: [docs/screenshots/fixture.png](docs/screenshots/fixture.png).
+
+Full transcripts of the live runs are in [docs/examples/](docs/examples/).
+
+## How accurate is it?
+
+On a held-out test set from 3 December 2026, a flag (suspicious or BS) has precision **0.937**, recall **0.438**, and a false-positive rate **0.031**. Before this tuning pass those figures were 0.832, 0.470, and 0.133. URL false positives dropped from 24% of good sites to 6.5%, and URL recall dropped with them, from 0.308 to 0.185. Package false positives on the test set are 1 in 89 scored good packages.
+
+That package recall counts “not in the registry” and npm’s security placeholder as hits. Ignore those and package recall on the test set is **0.30**. Most phishing URLs in the set sit on someone else’s domain and score legit (135 of 154 misses had no signal at all). All 12 documented ghost-network repositories were already deleted, so repo recall is not a number. Five known-good test rows are still flagged, including `cloudflare-dns.com`, `whatsapp.net`, and `amazon-adsystem.com`. They were not patched, because they were in the holdout.
+
+The sets, the split, the train before/after table, and the misses are in [docs/ACCURACY.md](docs/ACCURACY.md).
+
+## MCP
+
+Cursor, after the package is published:
+
+```json
+{
+  "mcpServers": {
+    "linkvet": {
+      "command": "npx",
+      "args": ["-y", "linkvet", "mcp"]
+    }
+  }
+}
+```
+
+From a checkout, the same server is `node dist/cli.js mcp`. The tool is `check_link` and takes `{ "link": "..." }`. The same JSON report comes back. The server does not print a banner on stdout.
+
+Claude Code can block a high-risk `git clone` or `npm install` before the command runs. `examples/claude-code-settings.json` points the Bash PreToolUse hook at `linkvet hook`. Exit 2 blocks. A transport failure does not block, so a GitHub outage does not freeze every clone. `npm test` and `npm ci` are left alone.
+
+## What LinkVet does not do
+
+- It does not clone, install, or execute the target. Static reads only.
+- It does not log into TikTok, Instagram, YouTube, or anything else, and it does not read messages.
+- It does not submit URLScan jobs, Safe Browsing reports, or registrar complaints. `--report` is a file on your machine.
+- A low score is not a guarantee. A high score is not a legal finding.
+- It does not read lockfiles, npm tarballs, or PyPI sdists in this version. Those are listed in [docs/good-first-issues.md](docs/good-first-issues.md).
+- On a very large GitHub repo the recursive tree is sampled from the root when GitHub or the size cap truncates it. `vercel/next.js` is in that category, and the note says so.
+- Stargazer sampling needs `GITHUB_TOKEN`. Without it, that one signal is skipped and the rest of the check still runs.
+
+## Development
+
+```bash
+npm ci
+npm test
+npm run lint
+npm run build
+node dist/cli.js --help
+```
+
+Tests use recorded fixtures and do not touch the network. CI runs lint, test, and build on Node 20 and 22.
+
+The product name is [`brand.json`](brand.json) plus `package.json` `name` and `bin`. Change those together. Do not hardcode a different name under `src/`.
+
+- [Contributing](CONTRIBUTING.md), including a 10-minute first rule
+- [Security](SECURITY.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Changelog](CHANGELOG.md)
+- [Branch protection](docs/branch-protection.md)
+- [Releasing](docs/releasing.md)
+
+MIT, © LinkVet contributors.

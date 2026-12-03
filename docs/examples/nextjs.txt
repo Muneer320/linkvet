@@ -1,0 +1,25 @@
+linkvet 0.1.0-beta.1
+
+Target   https://github.com/vercel/next.js
+Kind     github
+Verdict  Legit (0/100)
+
+Summary
+  vercel/next.js looks legit (0/100). No risk signals fired. This is a heuristic, not a guarantee.
+
+Evidence
+  [info] Files sampled
+         Read 8 text file(s) from 70 tree entries. Nothing was executed.
+         https://github.com/vercel/next.js
+  [info] Repository overview
+         vercel/next.js was created 2016-10-05T23:32:51Z (3710 days ago), with 143937 stars and 32667 forks.
+         https://github.com/vercel/next.js
+  [info] Owner account
+         vercel was created 2015-10-05T19:40:30Z (4076 days ago).
+         https://github.com/vercel
+
+Notes
+  - The file tree was truncated. The scan covers the root and a sample, not every file.
+  - Threat-intel lookups skipped (set VIRUSTOTAL_API_KEY, URLSCAN_API_KEY, and/or GOOGLE_WEB_RISK_API_KEY).
+
+Heuristic only. Not a guarantee. Not legal advice. The target was not executed.

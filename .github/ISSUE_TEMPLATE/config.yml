@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security report
+    url: https://github.com/jhrzic/linkvet/security/advisories/new
+    about: Private report for a vulnerability in LinkVet itself. Do not file third-party malware here.

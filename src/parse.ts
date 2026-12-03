@@ -1,0 +1,336 @@
+import { PRODUCT_NAME } from "./brand.js";
+import { CheckError } from "./errors.js";
+import type { EvidenceItem } from "./types.js";
+
+export type Target =
+  | { kind: "github"; owner: string; repo: string; url: string }
+  | { kind: "npm"; specs: string[]; raw: string }
+  | { kind: "pypi"; specs: string[]; raw: string }
+  | { kind: "install"; command: string; urls: string[] }
+  | { kind: "social"; url: string; network: "youtube" | "tiktok" | "instagram" }
+  | { kind: "url"; url: string };
+
+export interface ParsedTarget {
+  target: Target;
+  preamble: EvidenceItem[];
+}
+
+const GITHUB_OWNER = /^[A-Za-z0-9_.-]+$/;
+const RESERVED_OWNERS = new Set([
+  "settings",
+  "topics",
+  "marketplace",
+  "features",
+  "orgs",
+  "collections",
+  "sponsors",
+  "apps",
+  "notifications",
+  "pulls",
+  "issues",
+  "search",
+  "new",
+  "login",
+  "signup",
+  "explore",
+  "trending",
+  "events",
+  "codespaces",
+  "account",
+  "organizations",
+  "about",
+  "pricing",
+  "customer-stories",
+  "readme",
+  "security",
+]);
+
+const SOCIAL_HOSTS: Record<string, "youtube" | "tiktok" | "instagram"> = {
+  "youtube.com": "youtube",
+  "www.youtube.com": "youtube",
+  "m.youtube.com": "youtube",
+  "music.youtube.com": "youtube",
+  "youtu.be": "youtube",
+  "www.youtu.be": "youtube",
+  "youtube-nocookie.com": "youtube",
+  "tiktok.com": "tiktok",
+  "www.tiktok.com": "tiktok",
+  "vm.tiktok.com": "tiktok",
+  "m.tiktok.com": "tiktok",
+  "instagram.com": "instagram",
+  "www.instagram.com": "instagram",
+};
+
+export function parseTarget(input: string): ParsedTarget {
+  const trimmed = input.trim().replace(/^['"]|['"]$/g, "");
+  if (!trimmed) throw new CheckError("Pass a link, package, or install command.", 2, "usage");
+  if (trimmed.length > 20_000) throw new CheckError("That input is too long.", 2, "usage");
+
+  const clone = /^(?:sudo\s+)?git\s+clone\s+(.+)$/i.exec(trimmed);
+  if (clone?.[1]) return parseTarget(firstCloneUrl(clone[1]) ?? clone[1]);
+
+  const installUrls = pipedInstallerUrls(trimmed);
+  if (installUrls) {
+    return { target: { kind: "install", command: trimmed, urls: installUrls }, preamble: [] };
+  }
+
+  const npm = npmSpecs(trimmed);
+  if (npm) return { target: { kind: "npm", specs: npm, raw: trimmed }, preamble: [] };
+  const pypi = pypiSpecs(trimmed);
+  if (pypi) return { target: { kind: "pypi", specs: pypi, raw: trimmed }, preamble: [] };
+
+  const scp = /^git@github\.com:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/.exec(trimmed);
+  if (scp?.[1] && scp[2]) return github(scp[1], scp[2]);
+  const ssh = /^ssh:\/\/git@github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/.exec(trimmed);
+  if (ssh?.[1] && ssh[2]) return github(ssh[1], ssh[2]);
+
+  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+    const [owner, repo] = trimmed.split("/") as [string, string];
+    if (!RESERVED_OWNERS.has(owner)) return github(owner, repo.replace(/\.git$/, ""));
+  }
+
+  if (/^@[A-Za-z0-9-~][A-Za-z0-9-._~]*\/[A-Za-z0-9-~][A-Za-z0-9-._~]*$/.test(trimmed) || /^[a-z0-9-~][a-z0-9-._~]*$/.test(trimmed)) {
+    throw new CheckError(`“${trimmed}” looks like a package name. Try “npm install ${trimmed}” or “pip install ${trimmed}”.`, 2, "usage");
+  }
+
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new CheckError(`Could not tell what “${trimmed}” is. Pass an http(s) URL, a GitHub repo, or an install command.`, 2, "usage");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new CheckError(`Only http and https links can be checked (got ${url.protocol}).`, 2, "usage");
+  }
+  const preamble = credentialEvidence(url);
+  const clean = stripUserinfo(url);
+
+  const social = SOCIAL_HOSTS[clean.hostname.toLowerCase()];
+  if (social) return { target: { kind: "social", url: clean.toString(), network: social }, preamble };
+
+  const repo = githubFromUrl(clean);
+  if (repo) return { target: repo, preamble };
+
+  const npmUrl = /^\/package\/((?:@[^/]+\/)?[^/]+)\/?$/.exec(clean.pathname);
+  if (npmUrl?.[1] && (clean.hostname === "npmjs.com" || clean.hostname === "www.npmjs.com")) {
+    return { target: { kind: "npm", specs: [decodeURIComponent(npmUrl[1])], raw: trimmed }, preamble };
+  }
+  const pypiUrl = /^\/project\/([^/]+)\/?$/.exec(clean.pathname);
+  if (pypiUrl?.[1] && (clean.hostname === "pypi.org" || clean.hostname === "www.pypi.org")) {
+    return { target: { kind: "pypi", specs: [decodeURIComponent(pypiUrl[1])], raw: trimmed }, preamble };
+  }
+  return { target: { kind: "url", url: clean.toString() }, preamble };
+}
+
+function github(owner: string, repo: string): ParsedTarget {
+  if (!GITHUB_OWNER.test(owner) || !GITHUB_OWNER.test(repo) || owner === "." || repo === "." || repo === "..") {
+    throw new CheckError(`“${owner}/${repo}” is not a GitHub owner and repository.`, 2, "usage");
+  }
+  if (RESERVED_OWNERS.has(owner.toLowerCase())) {
+    throw new CheckError(`https://github.com/${owner}/${repo} is not a repository URL.`, 2, "usage");
+  }
+  return {
+    target: {
+      kind: "github",
+      owner,
+      repo,
+      url: `https://github.com/${owner}/${repo}`,
+    },
+    preamble: [],
+  };
+}
+
+function githubFromUrl(url: URL): Target | null {
+  if (url.hostname.toLowerCase() !== "github.com" && url.hostname.toLowerCase() !== "www.github.com") return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts.length < 2) return null;
+  const owner = parts[0] ?? "";
+  const repo = (parts[1] ?? "").replace(/\.git$/, "");
+  if (!GITHUB_OWNER.test(owner) || !GITHUB_OWNER.test(repo) || RESERVED_OWNERS.has(owner.toLowerCase())) return null;
+  return { kind: "github", owner, repo, url: `https://github.com/${owner}/${repo}` };
+}
+
+export function githubSpecToUrl(spec: string): string | null {
+  const githubPrefix = /^github:([^/\s]+)\/([^/\s#]+)/i.exec(spec);
+  if (githubPrefix?.[1] && githubPrefix[2]) return `https://github.com/${githubPrefix[1]}/${githubPrefix[2].replace(/\.git$/, "")}`;
+  const cleaned = spec.replace(/^git\+/, "");
+  try {
+    const url = new URL(cleaned);
+    const repo = githubFromUrl(url);
+    return repo?.kind === "github" ? repo.url : null;
+  } catch {
+    return null;
+  }
+}
+
+function credentialEvidence(url: URL): EvidenceItem[] {
+  if (!url.username && !url.password) return [];
+  return [
+    {
+      id: "url.embedded-credentials",
+      level: "risk",
+      title: "URL hides the real host behind credentials",
+      detail: `The URL has userinfo before @. The host that would actually be contacted is ${url.hostname}.`,
+      url: `${url.protocol}//${url.hostname}${url.pathname}`,
+      weight: 60,
+      source: "builtin",
+    },
+  ];
+}
+
+function stripUserinfo(url: URL): URL {
+  const clean = new URL(url.toString());
+  clean.username = "";
+  clean.password = "";
+  return clean;
+}
+
+function pipedInstallerUrls(command: string): string[] | null {
+  if (!/\b(curl|wget)\b/i.test(command)) return null;
+  if (!/\|\s*(?:ba|z)?sh\b/i.test(command)) return null;
+  const urls = [...command.matchAll(/https?:\/\/[^\s'")]+/gi)].map((match) => match[0].replace(/[),.;]+$/, ""));
+  return urls;
+}
+
+export function shellWords(input: string): string[] {
+  const words: string[] = [];
+  let current = "";
+  let quote: "'" | '"' | null = null;
+  for (let i = 0; i < input.length; i += 1) {
+    const char = input[i]!;
+    if (quote) {
+      if (char === quote) quote = null;
+      else current += char;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      continue;
+    }
+    if (char === "\\" && i + 1 < input.length) {
+      current += input[i + 1];
+      i += 1;
+      continue;
+    }
+    if (/\s/.test(char)) {
+      if (current) words.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  if (current) words.push(current);
+  return words;
+}
+
+const FLAG_WITH_VALUE = new Set([
+  "--prefix",
+  "--registry",
+  "--cwd",
+  "--cache",
+  "--userconfig",
+  "--target",
+  "--index-url",
+  "--extra-index-url",
+  "--requirement",
+  "--constraint",
+  "--find-links",
+  "-i",
+  "-r",
+  "-c",
+  "-f",
+  "-C",
+]);
+
+export function packageArgs(words: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i]!;
+    if (word === "--") {
+      out.push(...words.slice(i + 1).filter(isPackageToken));
+      break;
+    }
+    if (word.startsWith("-")) {
+      const name = word.split("=")[0] ?? word;
+      if (FLAG_WITH_VALUE.has(name) && !word.includes("=")) i += 1;
+      continue;
+    }
+    if (isPackageToken(word)) out.push(word);
+  }
+  return out;
+}
+
+function isPackageToken(word: string): boolean {
+  if (!word || word === "." || word === "..") return false;
+  if (word.startsWith("./") || word.startsWith("../") || word.startsWith("/") || word.startsWith("~/")) return false;
+  if (/^[A-Za-z]:[\\/]/.test(word)) return false;
+  return true;
+}
+
+function commandSpecs(input: string, bins: string[], subs: string[]): string[] | null {
+  const words = shellWords(input);
+  while (words[0] && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+  if (words[0] === "sudo") words.shift();
+  const bin = words[0];
+  const sub = words[1];
+  if (!bin || !sub || !bins.includes(bin) || !subs.includes(sub)) return null;
+  const specs = packageArgs(words.slice(2));
+  return specs.length > 0 ? specs : null;
+}
+
+function npmSpecs(input: string): string[] | null {
+  const direct = commandSpecs(input, ["npm", "pnpm", "yarn"], ["install", "i", "add"]);
+  if (direct) return direct;
+  const words = shellWords(input);
+  while (words[0] && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+  if (words[0] !== "npx" && words[0] !== "pnpx") return null;
+  const specs = packageArgs(words.slice(1)).filter((spec) => spec !== PRODUCT_NAME && spec !== "--yes" && spec !== "-y");
+  return specs.length > 0 ? [specs[0]!] : null;
+}
+
+function pypiSpecs(input: string): string[] | null {
+  const direct = commandSpecs(input, ["pip", "pip3"], ["install"]);
+  if (direct) return direct;
+  const words = shellWords(input);
+  while (words[0] && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+  if ((words[0] === "python" || words[0] === "python3") && words[1] === "-m" && words[2] === "pip" && words[3] === "install") {
+    const specs = packageArgs(words.slice(4));
+    return specs.length > 0 ? specs : null;
+  }
+  return null;
+}
+
+function firstCloneUrl(rest: string): string | null {
+  const words = shellWords(rest);
+  const args: string[] = [];
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i]!;
+    if (word === "--") {
+      args.push(...words.slice(i + 1));
+      break;
+    }
+    if (word.startsWith("-")) {
+      if (["--branch", "-b", "--depth", "--origin"].includes(word)) i += 1;
+      continue;
+    }
+    args.push(word);
+  }
+  return args[0] ?? null;
+}
+
+export function splitNpmSpec(spec: string): { name: string; version?: string } {
+  if (spec.startsWith("@")) {
+    const at = spec.lastIndexOf("@");
+    if (at > 0) return { name: spec.slice(0, at), version: spec.slice(at + 1) };
+    return { name: spec };
+  }
+  const at = spec.indexOf("@");
+  if (at > 0) return { name: spec.slice(0, at), version: spec.slice(at + 1) };
+  return { name: spec };
+}
+
+export function splitPySpec(spec: string): { name: string; version?: string } {
+  const withoutExtras = spec.replace(/\[[^\]]*\]/g, "");
+  const [name, version] = withoutExtras.split(/==|>=|<=|~=|!=|>|<|=/);
+  return { name: name ?? spec, version };
+}

@@ -1,0 +1,21 @@
+linkvet 0.1.0-beta.1
+
+Target   https://nodejs.org/en
+Kind     url
+Verdict  Legit (0/100)
+
+Summary
+  nodejs.org looks legit (0/100). No risk signals fired. This is a heuristic, not a guarantee.
+
+Evidence
+  [info] Domain age
+         nodejs.org was registered on 2009-09-29 (6273 days ago).
+         https://rdap.org/domain/nodejs.org
+  [info] TLS certificate
+         Certificate for nodejs.org verified (issuer Google Trust Services), expires Jan  8 15:28:11 2027 GMT.
+         https://nodejs.org
+
+Notes
+  - Threat-intel lookups skipped (set VIRUSTOTAL_API_KEY, URLSCAN_API_KEY, and/or GOOGLE_WEB_RISK_API_KEY).
+
+Heuristic only. Not a guarantee. Not legal advice. The target was not executed.

@@ -1,0 +1,87 @@
+{
+  "retrieved": "2026-12-03",
+  "seed": 20261203,
+  "split": "sha256(id) first byte mod 10 < 3 is test (about 30%), the rest train. The split is applied at score time, not by reordering this file.",
+  "counts": {
+    "total": 1039,
+    "bad": 499,
+    "good": 540,
+    "bad_npm": 200,
+    "bad_pypi": 100,
+    "bad_url": 187,
+    "bad_repo": 12,
+    "good_npm": 200,
+    "good_pypi": 120,
+    "good_url": 180,
+    "good_repo": 40
+  },
+  "sources": [
+    {
+      "name": "osv.dev MAL npm",
+      "url": "https://osv-vulnerabilities.storage.googleapis.com/npm/modified_id.csv",
+      "date": "2026-12-03",
+      "note": "IDs sampled across the index, then resolved to package names. Fed by ossf/malicious-packages."
+    },
+    {
+      "name": "osv.dev MAL PyPI",
+      "url": "https://osv-vulnerabilities.storage.googleapis.com/PyPI/modified_id.csv",
+      "date": "2026-12-03",
+      "note": "Same method as npm."
+    },
+    {
+      "name": "OpenPhish community feed",
+      "url": "https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt",
+      "date": "2026-12-03",
+      "note": "At most two URLs per registrable domain."
+    },
+    {
+      "name": "PhishTank verified online",
+      "url": "https://data.phishtank.com/data/online-valid.csv",
+      "date": "2026-12-03",
+      "note": "verified=yes and online=yes."
+    },
+    {
+      "name": "URLhaus",
+      "url": "https://urlhaus.abuse.ch/downloads/text/",
+      "date": "2026-12-03",
+      "note": "Not included. Downloads HTTP 410, API HTTP 401."
+    },
+    {
+      "name": "Check Point Stargazers Ghost Network",
+      "url": "https://research.checkpoint.com/2024/stargazers-ghost-network/",
+      "date": "2024-07-24",
+      "note": "Repositories named in the report and the 2025 Minecraft follow-up."
+    },
+    {
+      "name": "download-counts",
+      "url": "https://registry.npmjs.org/download-counts/-/download-counts-2.20260901.0.tgz",
+      "date": "2026-09-01",
+      "note": "Top packages by monthly downloads."
+    },
+    {
+      "name": "Top PyPI packages",
+      "url": "https://hugovk.dev/top-pypi-packages/top-pypi-packages-30-days.min.json",
+      "date": "2026-12-01 06:58:41",
+      "note": "Last 30 days of downloads."
+    },
+    {
+      "name": "Tranco",
+      "url": "https://tranco-list.eu/top-1m.csv.zip",
+      "date": "2026-12-03",
+      "note": "Top-1m zip retrieved 2026-12-03. List id 94LZ2 from the first list-id lookup; later lookups returned HTTP 429."
+    },
+    {
+      "name": "GitHub search",
+      "url": "https://api.github.com/search/repositories?q=stars:%3E20000&sort=stars",
+      "date": "2026-12-03",
+      "note": "Highest-starred public repositories."
+    }
+  ],
+  "notes": [
+    "URLhaus downloads returned HTTP 410 and the recent-URL API returned HTTP 401 on 2026-12-03, so URLhaus is not in this set.",
+    "PhishTank's public verified-online dump was reachable without an application key on this date.",
+    "The academic Stargazer Ghost Network lists are mostly deleted repositories. This set keeps the repositories still named in the Check Point write-ups.",
+    "GitHub unauthenticated core limit is 60 requests/hour. The runner scores as many repositories as that budget allows and marks the rest skipped."
+  ],
+  "method": "Static metadata and page text only. Packages are not installed. Repositories are not cloned. Pages are not executed."
+}

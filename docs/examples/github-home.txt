@@ -1,0 +1,21 @@
+linkvet 0.1.0-beta.1
+
+Target   https://github.com/
+Kind     url
+Verdict  Legit (0/100)
+
+Summary
+  github.com looks legit (0/100). No risk signals fired. This is a heuristic, not a guarantee.
+
+Evidence
+  [info] Domain age
+         github.com was registered on 2007-10-09 (6994 days ago).
+         https://rdap.org/domain/github.com
+  [info] TLS certificate
+         Certificate for github.com verified (issuer Sectigo Limited), expires Jan 27 23:59:59 2027 GMT.
+         https://github.com
+
+Notes
+  - Threat-intel lookups skipped (set VIRUSTOTAL_API_KEY, URLSCAN_API_KEY, and/or GOOGLE_WEB_RISK_API_KEY).
+
+Heuristic only. Not a guarantee. Not legal advice. The target was not executed.

@@ -1,0 +1,14 @@
+export { checkLink } from "./engine.js";
+export { parseTarget, shellWords, githubSpecToUrl, splitNpmSpec } from "./parse.js";
+export { extractTargetsFromShell } from "./shell.js";
+export { loadRules, runRuleTests } from "./rules.js";
+export { runHook } from "./hook.js";
+export { createMcpServer, startMcp } from "./mcp.js";
+export { registerSocialProvider, listSocialProviders, resetExtraSocialProviders } from "./checks/social.js";
+export { selectFiles } from "./checks/github.js";
+export { findTyposquat, POPULAR_NPM, POPULAR_PYPI } from "./popular.js";
+export { detectLookalike } from "./brands.js";
+export { isPrivateAddress } from "./ssrf.js";
+export { DISPLAY_NAME, PRODUCT_NAME, REPO_URL, SITE_URL } from "./brand.js";
+export { VERSION } from "./version.js";
+export type { Report, EvidenceItem, Verdict, TargetKind, SocialProvider, SocialMetadata } from "./public-types.js";

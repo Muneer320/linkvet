@@ -1,0 +1,24 @@
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "dist");
+const port = Number(process.env.PORT || 44731);
+const types = { ".html": "text/html; charset=utf-8", ".png": "image/png", ".css": "text/css", ".gif": "image/gif" };
+
+createServer((req, res) => {
+  const url = new URL(req.url || "/", "http://127.0.0.1");
+  const requested = url.pathname === "/" ? "/index.html" : url.pathname;
+  const file = path.normalize(path.join(root, requested));
+  if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404, { "content-type": "text/plain" });
+    res.end("Not found");
+    return;
+  }
+  res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" });
+  createReadStream(file).pipe(res);
+}).listen(port, "0.0.0.0", () => {
+  console.log(`LinkVet site at http://127.0.0.1:${port}`);
+});
