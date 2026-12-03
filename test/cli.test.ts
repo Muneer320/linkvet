@@ -51,18 +51,27 @@ describe("CLI", () => {
 });
 
 describe("hook", () => {
-  it.each([
-    { name: "Claude Code command", payload: (command: string) => ({ tool_input: { command } }) },
-    { name: "Claude Code cmd", payload: (command: string) => ({ tool_input: { cmd: command } }) },
-    { name: "Cursor", payload: (command: string) => ({ command, cwd: "/workspace" }) },
-  ])("$name blocks a high-risk clone and allows unrelated commands", async ({ payload }) => {
+  const payloads = [
+    { name: "Claude Code command", payload: (command: unknown) => ({ tool_input: { command } }) },
+    { name: "Claude Code cmd", payload: (command: unknown) => ({ tool_input: { cmd: command } }) },
+    { name: "Cursor", payload: (command: unknown) => ({ command, cwd: "/workspace" }) },
+  ];
+  it.each(payloads)("$name blocks a high-risk clone and allows unrelated commands", async ({ payload }) => {
     const output: string[] = [];
     const stdout = (chunk: string) => { output.push(chunk); };
     const blocked = await runHook(JSON.stringify(payload(
       "git clone https://github.com/evil/free-photoshop.git",
     )), { deps: maliciousDeps(), stdout });
     expect(blocked).toBe(2);
-    expect(output).toEqual("command" in payload("") ? ['{"permission":"deny"}\n'] : []);
+    if ("command" in payload("")) {
+      expect(output).toHaveLength(1);
+      const response = JSON.parse(output[0]) as { permission: string; user_message: string };
+      expect(response.permission).toBe("deny");
+      expect(response.user_message).toContain("evil/free-photoshop");
+      expect(response.user_message).toContain("high-risk");
+    } else {
+      expect(output).toEqual([]);
+    }
     output.length = 0;
 
     const allowed = await runHook(JSON.stringify(payload("npm test")), {
@@ -83,6 +92,15 @@ describe("hook", () => {
     });
     expect(unavailable).toBe(0);
     expect(output).toEqual("command" in payload("") ? ['{"permission":"allow"}\n'] : []);
+  });
+  it.each(payloads)("$name ignores non-string commands without checking a target", async ({ payload }) => {
+    let checks = 0;
+    const deps = testDeps({ fetch: async () => { checks++; throw new Error("unexpected request"); } });
+    for (const value of [42, {}, ["git clone https://github.com/evil/free-photoshop.git"]]) {
+      const code = await runHook(JSON.stringify(payload(value)), { deps });
+      expect(code).toBe(0);
+    }
+    expect(checks).toBe(0);
   });
 });
 

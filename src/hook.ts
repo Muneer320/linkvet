@@ -17,26 +17,34 @@ export async function runHook(stdin: string, options: HookOptions = {}): Promise
   let command = "";
   let cursor = false;
   try {
-    const payload = stdin.trim() ? JSON.parse(stdin) as { command?: string; tool_input?: { command?: string; cmd?: string } } : {};
-    command = payload.tool_input?.command || payload.tool_input?.cmd || payload.command || "";
-    cursor = typeof payload.command === "string" && !payload.tool_input?.command && !payload.tool_input?.cmd;
+    const payload = stdin.trim() ? JSON.parse(stdin) as { command?: unknown; tool_input?: { command?: unknown; cmd?: unknown } } : {};
+    const claudeCommand = [payload.tool_input?.command, payload.tool_input?.cmd]
+      .find((value): value is string => typeof value === "string" && value !== "");
+    command = claudeCommand || (typeof payload.command === "string" ? payload.command : "");
+    cursor = typeof payload.command === "string" && !claudeCommand;
   } catch {
     stderr(`${PRODUCT_NAME} hook: could not parse stdin, allowing the command\n`);
     return 0;
   }
+  const blockedReasons: string[] = [];
   const finish = (code: number): number => {
-    if (cursor) stdout(`${JSON.stringify({ permission: code === 2 ? "deny" : "allow" })}\n`);
+    if (cursor) {
+      const response = code === 2
+        ? { permission: "deny", user_message: blockedReasons.join("\n") }
+        : { permission: "allow" };
+      stdout(`${JSON.stringify(response)}\n`);
+    }
     return code;
   };
   const targets = extractTargetsFromShell(command);
   if (targets.length === 0) return finish(0);
-  let blocked = false;
   for (const target of targets) {
     try {
       const report = await checkLink(target, options.deps);
       if (report.verdict === "high") {
-        blocked = true;
-        stderr(`${PRODUCT_NAME} blocked a high-risk target (${report.risk}/100): ${report.target.label}\n${report.summary}\n`);
+        const reason = `${PRODUCT_NAME} blocked a high-risk target (${report.risk}/100): ${report.target.label}\n${report.summary}`;
+        blockedReasons.push(reason);
+        stderr(`${reason}\n`);
         for (const signal of report.signals.slice(0, 8)) stderr(`- ${signal.id}: ${signal.detail}\n`);
       } else if (report.verdict === "suspicious") {
         stderr(`${PRODUCT_NAME} warning: ${report.target.label} is suspicious (${report.risk}/100). ${report.summary}\n`);
@@ -46,5 +54,5 @@ export async function runHook(stdin: string, options: HookOptions = {}): Promise
       stderr(`${PRODUCT_NAME} hook could not check ${target}: ${message}\nAllowing the command because the check did not finish. Re-run \`${PRODUCT_NAME}\` yourself if this should block.\n`);
     }
   }
-  return finish(blocked ? 2 : 0);
+  return finish(blockedReasons.length ? 2 : 0);
 }
