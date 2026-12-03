@@ -1,6 +1,10 @@
 # LinkVet
 
-v0.1 beta. Check a link before you clone, install, or trust it. Plain-English **legit**, **suspicious**, or **BS**, with the evidence next to the score.
+**LinkVet checks any link (a GitHub repo, website, npm/PyPI package, install command or social video) and tells you in plain English whether it's legit, suspicious or BS, with the evidence.**
+
+It is for developers and AI coding agents before they clone or install, and for anyone checking a link promoted on TikTok, Instagram, or YouTube. The check is aimed at fake-star repositories, malware forks, typosquats, and scam sites. This is a v0.1 beta. A low score is a heuristic, not a guarantee.
+
+![LinkVet demo](docs/demo.gif)
 
 [![CI](https://github.com/jhrzic/linkvet/actions/workflows/ci.yml/badge.svg)](https://github.com/jhrzic/linkvet/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
